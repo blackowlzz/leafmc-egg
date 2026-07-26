@@ -1,0 +1,77 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTDL_v2",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-07-26T00:54:36.278Z",
+    "name": "Leaf",
+    "author": "blackowlzz",
+    "description": "Leaf is a Paper fork focused on performance while staying close to vanilla behavior (https://leafmc.one). This egg pulls official Leaf builds directly from api.leafmc.one and pre-applies the safe, non-experimental subset of Leaf's own optimization guide on first install.",
+    "features": null,
+    "docker_images": {
+        "Java 25": "ghcr.io/rikodev/pterodactyl-graalvm:25-JDK",
+        "Java 21": "ghcr.io/pterodactyl/yolks:java_21",
+        "Java 17": "ghcr.io/pterodactyl/yolks:java_17",
+        "Java 16": "ghcr.io/pterodactyl/yolks:java_16",
+        "Java 11": "ghcr.io/pterodactyl/yolks:java_11",
+        "Java 8": "ghcr.io/pterodactyl/yolks:java_8"
+    },
+    "file_denylist": [],
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=95.0 -Dterminal.jline=false -Dterminal.ansi=true -jar {{SERVER_JARFILE}}",
+    "config": {
+        "files": "{\n    \"server.properties\": {\n        \"parser\": \"properties\",\n        \"find\": {\n            \"server-ip\": \"0.0.0.0\",\n            \"server-port\": \"{{server.build.default.port}}\",\n            \"query.port\": \"{{server.build.default.port}}\"\n        }\n    }\n}",
+        "startup": "{\n    \"done\": \")! For help, type \"\n}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/ash\n# Leaf Installation Script\n#\n# Server Files: /mnt/server\nPROJECT=leaf\nAPI_BASE=https://api.leafmc.one/v2\nUSER_AGENT=\"Pterodactyl (https://Pterodactyl.io)\"\n\nif [ -n \"${DL_PATH}\" ]; then\n\techo -e \"Using supplied download url: ${DL_PATH}\"\n\tDOWNLOAD_URL=`eval echo $(echo ${DL_PATH} | sed -e 's/{{/${/g' -e 's/}}/}/g')`\nelse\n\tVER_EXISTS=`curl --user-agent \"${USER_AGENT}\" -s ${API_BASE}/projects/${PROJECT} | jq -r --arg VERSION \"$MINECRAFT_VERSION\" '.versions | index($VERSION) != null'`\n\tLATEST_VERSION=`curl --user-agent \"${USER_AGENT}\" -s ${API_BASE}/projects/${PROJECT} | jq -r '.versions[-1]'`\n\n\tif [ \"${VER_EXISTS}\" = \"true\" ]; then\n\t\techo -e \"Version is valid. Using version ${MINECRAFT_VERSION}\"\n\telse\n\t\techo -e \"Specified version not found. Defaulting to the latest ${PROJECT} version\"\n\t\tMINECRAFT_VERSION=${LATEST_VERSION}\n\tfi\n\n\tBUILD_EXISTS=`curl --user-agent \"${USER_AGENT}\" -s ${API_BASE}/projects/${PROJECT}/versions/${MINECRAFT_VERSION}/builds | jq -r '.builds[].build | tostring' | grep -Fx \"${BUILD_NUMBER}\"`\n\tLATEST_BUILD=`curl --user-agent \"${USER_AGENT}\" -s ${API_BASE}/projects/${PROJECT}/versions/${MINECRAFT_VERSION}/builds | jq -r '.builds[-1].build'`\n\n\tif [ -n \"${BUILD_EXISTS}\" ]; then\n\t\techo -e \"Build is valid for version ${MINECRAFT_VERSION}. Using build ${BUILD_NUMBER}\"\n\telse\n\t\techo -e \"Using the latest ${PROJECT} build for version ${MINECRAFT_VERSION}\"\n\t\tBUILD_NUMBER=${LATEST_BUILD}\n\tfi\n\n\techo \"Version being downloaded\"\n\techo -e \"Project: ${PROJECT}\"\n\techo -e \"MC Version: ${MINECRAFT_VERSION}\"\n\techo -e \"Build: ${BUILD_NUMBER}\"\n\n\tFILENAME=`curl --user-agent \"${USER_AGENT}\" -s ${API_BASE}/projects/${PROJECT}/versions/${MINECRAFT_VERSION}/builds/${BUILD_NUMBER} | jq -r '.downloads.primary.name'`\n\tDOWNLOAD_URL=\"${API_BASE}/projects/${PROJECT}/versions/${MINECRAFT_VERSION}/builds/${BUILD_NUMBER}/downloads/${FILENAME}\"\nfi\n\ncd /mnt/server\n\necho -e \"Running curl --user-agent \\\"${USER_AGENT}\\\" -o ${SERVER_JARFILE} ${DOWNLOAD_URL}\"\n\nif [ -f ${SERVER_JARFILE} ]; then\n\tmv ${SERVER_JARFILE} ${SERVER_JARFILE}.old\nfi\n\ncurl --user-agent \"${USER_AGENT}\" -o ${SERVER_JARFILE} ${DOWNLOAD_URL}\n\nif [ ! -f server.properties ]; then\n    echo -e \"Downloading MC server.properties\"\n    curl --user-agent \"${USER_AGENT}\" -o server.properties https://raw.githubusercontent.com/pterodactyl/game-eggs/main/minecraft/java/server.properties\nfi\n\nmkdir -p config\nif [ ! -f config/leaf-global.yml ]; then\n\techo -e \"Seeding safe Leaf performance defaults (config/leaf-global.yml)\"\n\tcat > config/leaf-global.yml <<'LEAFCFG'\n# --- Pre-seeded by the Leaf egg's install script ---\n# Safe subset of Leaf's own optimization guide\n# (https://leafmc.one/en/docs/how-to/optimize-leaf-server), cross-checked\n# against Leaf's live source (org.dreeam.leaf.config.modules, ver/26.2)\n# before being shipped here. Anything Leaf itself marks @Experimental\n# (async-entity-tracker, parallel-world-ticking) is deliberately left\n# untouched at its default. Every key not listed below is filled in by\n# Leaf itself on first boot with its own defaults - this file only\n# overrides the handful that are safe with zero behavioral downside.\nasync:\n  async-pathfinding:\n    enabled: true\n  async-playerdata-save:\n    enabled: true\n  async-chunk-send:\n    enabled: true\nperformance:\n  dab:\n    enabled: true\n    dont-enable-if-in-water: true\n  dont-save-entity:\n    dont-save-primed-tnt: true\n    dont-save-falling-block: true\nLEAFCFG\nfi\n",
+            "container": "ghcr.io/pterodactyl/installers:alpine",
+            "entrypoint": "ash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Minecraft Version",
+            "description": "The version of Minecraft to download.\r\n\r\nLeave at latest to always get the latest version. Invalid versions will default to latest.",
+            "env_variable": "MINECRAFT_VERSION",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:20",
+            "field_type": "text"
+        },
+        {
+            "name": "Server Jar File",
+            "description": "The name of the server jarfile to run the server with.",
+            "env_variable": "SERVER_JARFILE",
+            "default_value": "server.jar",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|regex:/^([\\w\\d._-]+)(\\.jar)$/",
+            "field_type": "text"
+        },
+        {
+            "name": "Download Path",
+            "description": "A URL to use to download a server.jar rather than the ones in the install script. This is not user viewable.",
+            "env_variable": "DL_PATH",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Build Number",
+            "description": "The build number for the Leaf release.\r\n\r\nLeave at latest to always get the latest version. Invalid versions will default to latest.",
+            "env_variable": "BUILD_NUMBER",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:20",
+            "field_type": "text"
+        }
+    ]
+}
